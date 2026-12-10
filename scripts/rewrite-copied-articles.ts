@@ -43,21 +43,33 @@ async function main() {
     const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: CONCURRENCY + 1 });
     const writer = new GeminiSynthesizer();
 
-    const { rows } = await db.query(
-        `select s.id, s.headline, s.summary, s."fullReport",
-                (select so.name from "Source" so where so."eventId" = s."eventId" limit 1) as source
-           from "Signal" s
-          where left(s."fullReport", 40) = left(s.summary, 40)
-            and length(s."fullReport") >= $1
-          order by s."generatedAt" desc
-          limit $2`,
-        [THIN_ARTICLE_CHARS, LIMIT]
-    );
-    console.log(`Rewriting ${rows.length} copied articles (concurrency ${CONCURRENCY})`);
+    db.on('error', e => console.warn('pg pool error:', e.message));
+
+    const BATCH = 200;
+    const skip = new Set<string>(); // rows that failed this run, so they are not refetched
+    let queue: any[] = [];
+    let fetched = 0;
+    async function refill() {
+        if (fetched >= LIMIT) return;
+        const { rows } = await db.query(
+            `select s.id, s.headline, s.summary, s."fullReport",
+                    (select so.name from "Source" so where so."eventId" = s."eventId" limit 1) as source
+               from "Signal" s
+              where left(s."fullReport", 40) = left(s.summary, 40)
+                and length(s."fullReport") >= $1
+                and not (s.id = any($2::text[]))
+              order by s."generatedAt" desc
+              limit $3`,
+            [THIN_ARTICLE_CHARS, [...skip], Math.min(BATCH, LIMIT - fetched)]
+        );
+        fetched += rows.length;
+        if (!rows.length) fetched = LIMIT; // nothing left
+        queue = rows;
+    }
+    console.log(`Rewriting up to ${LIMIT} copied articles (concurrency ${CONCURRENCY})`);
 
     let done = 0, ok = 0, failed = 0, consecutiveFails = 0;
     let pendingUrls: string[] = [];
-    const queue = [...rows];
 
     async function worker() {
         while (queue.length) {
@@ -77,6 +89,7 @@ async function main() {
             } catch (e: any) {
                 failed++;
                 consecutiveFails++;
+                skip.add(row.id);
                 console.warn(`FAIL ${row.id}: ${String(e?.message || e).slice(0, 150)}`);
                 // Likely rate limit / quota: back off before the next call
                 if (consecutiveFails >= 5) {
@@ -85,7 +98,7 @@ async function main() {
                 }
             }
             done++;
-            if (done % 25 === 0) console.log(`progress ${done}/${rows.length} ok=${ok} failed=${failed}`);
+            if (done % 25 === 0) console.log(`progress ${done}/${LIMIT} ok=${ok} failed=${failed}`);
             if (pendingUrls.length >= 200) {
                 const batch = pendingUrls; pendingUrls = [];
                 await submitIndexNow(batch);
@@ -93,9 +106,14 @@ async function main() {
         }
     }
 
-    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+    // Fetch a batch, let workers drain it, repeat (keeps every query small)
+    while (true) {
+        await refill();
+        if (!queue.length) break;
+        await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+    }
     await submitIndexNow(pendingUrls);
-    console.log(`DONE ok=${ok} failed=${failed} of ${rows.length}`);
+    console.log(`DONE ok=${ok} failed=${failed}`);
     await db.end();
 }
 
