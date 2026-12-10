@@ -91,8 +91,8 @@ export function LandingPage({ mainStory, mainStoryEvent, gridStories, children }
 
             {/* Ambient Light Orbs - Optimized using CSS Animation instead of JS Motion Loop */}
             <div className="fixed inset-0 pointer-events-none z-0">
-                <div className="absolute top-[-20%] left-[-10%] w-[800px] h-[800px] bg-brand-green/5 rounded-full blur-[60px] animate-pulse-slow" />
-                <div className="absolute top-[20%] right-[-10%] w-[600px] h-[600px] bg-brand-red/5 rounded-full blur-[50px] animate-pulse-slower" />
+                <div className="absolute top-[-20%] left-[-10%] w-[800px] h-[800px] bg-brand-green/5 rounded-full [mask-image:radial-gradient(closest-side,#000,transparent)] animate-pulse-slow" />
+                <div className="absolute top-[20%] right-[-10%] w-[600px] h-[600px] bg-brand-red/5 rounded-full [mask-image:radial-gradient(closest-side,#000,transparent)] animate-pulse-slower" />
             </div>
 
             <main className="max-w-[1600px] mx-auto px-4 md:px-8 pt-24 lg:pt-40 pb-20 relative z-10">

@@ -35,8 +35,8 @@ export default function EditorialPolicyPage() {
         <main className="min-h-screen bg-slate-50 text-slate-900 pt-36 md:pt-44 pb-24 px-4 sm:px-6 lg:px-8 selection:bg-brand-green/20 selection:text-slate-900 relative overflow-hidden">
             {/* Ambient Background Elements */}
             <div className="fixed inset-0 pointer-events-none z-0">
-                <div className="absolute top-[-10%] right-[-5%] w-[600px] h-[600px] bg-blue-500/5 rounded-full blur-[100px]" />
-                <div className="absolute bottom-[-10%] left-[-5%] w-[600px] h-[600px] bg-purple-500/5 rounded-full blur-[100px]" />
+                <div className="absolute top-[-10%] right-[-5%] w-[600px] h-[600px] bg-blue-500/5 rounded-full [mask-image:radial-gradient(closest-side,#000,transparent)]" />
+                <div className="absolute bottom-[-10%] left-[-5%] w-[600px] h-[600px] bg-purple-500/5 rounded-full [mask-image:radial-gradient(closest-side,#000,transparent)]" />
             </div>
 
             <div className="max-w-4xl mx-auto relative z-10">

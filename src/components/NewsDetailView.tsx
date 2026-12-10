@@ -201,8 +201,8 @@ export default function NewsDetailView({ signal, event, author, related, prevSto
         <div className="min-h-screen bg-slate-50 font-sans selection:bg-brand-green/20 selection:text-slate-900">
             {/* Background Gradient Orbs */}
             <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-                <div className="absolute top-[-10%] right-[-10%] w-[800px] h-[800px] bg-brand-green/5 rounded-full blur-[60px] animate-pulse-slow" />
-                <div className="absolute bottom-[-10%] left-[-10%] w-[600px] h-[600px] bg-brand-blue/5 rounded-full blur-[60px] animate-pulse-slower" />
+                <div className="absolute top-[-10%] right-[-10%] w-[800px] h-[800px] bg-brand-green/5 rounded-full [mask-image:radial-gradient(closest-side,#000,transparent)] animate-pulse-slow" />
+                <div className="absolute bottom-[-10%] left-[-10%] w-[600px] h-[600px] bg-brand-blue/5 rounded-full [mask-image:radial-gradient(closest-side,#000,transparent)] animate-pulse-slower" />
             </div>
 
             {/* Top Bar Navigation */}
@@ -235,7 +235,7 @@ export default function NewsDetailView({ signal, event, author, related, prevSto
                         <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm lg:sticky lg:top-24 relative z-20 space-y-6">
                             {/* Editorial Byline Card */}
                             <div className="pb-6 border-b border-slate-100">
-                                <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">
+                                <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">
                                     Editorial Attribution
                                 </div>
                                 <Link href={`/author/${authorData.slug}`} className="flex items-center gap-3 group">
@@ -374,7 +374,7 @@ export default function NewsDetailView({ signal, event, author, related, prevSto
                             {/* Matched Topic Entities */}
                             {matchedTopics.length > 0 && (
                                 <div className="mt-10 pt-6 border-t border-slate-100">
-                                    <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                                    <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-1.5">
                                         <Layers className="w-3.5 h-3.5" />
                                         Covered Topics &amp; Entities
                                     </div>
@@ -413,7 +413,7 @@ export default function NewsDetailView({ signal, event, author, related, prevSto
                                             </a>
                                         ))}
                                     </div>
-                                    <p className="text-[11px] text-slate-400 mt-3 leading-normal">
+                                    <p className="text-[11px] text-slate-500 mt-3 leading-normal">
                                         Quik News synthesizes verified facts across international press reporting. Original reporting belongs to the attributed outlets above.
                                     </p>
                                 </div>
@@ -431,7 +431,7 @@ export default function NewsDetailView({ signal, event, author, related, prevSto
                                             rel="prev"
                                             className="group flex flex-col p-5 bg-white rounded-2xl border border-slate-200 hover:border-brand-blue/50 hover:shadow-md transition-all text-left"
                                         >
-                                            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1 group-hover:text-brand-blue transition-colors mb-2">
+                                            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1 group-hover:text-brand-blue transition-colors mb-2">
                                                 <ArrowLeft className="w-3.5 h-3.5" />
                                                 Previous Story
                                             </span>
@@ -449,7 +449,7 @@ export default function NewsDetailView({ signal, event, author, related, prevSto
                                             rel="next"
                                             className="group flex flex-col p-5 bg-white rounded-2xl border border-slate-200 hover:border-brand-blue/50 hover:shadow-md transition-all text-right items-end"
                                         >
-                                            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1 group-hover:text-brand-blue transition-colors mb-2">
+                                            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1 group-hover:text-brand-blue transition-colors mb-2">
                                                 Next Story
                                                 <ChevronRight className="w-3.5 h-3.5" />
                                             </span>
@@ -465,10 +465,10 @@ export default function NewsDetailView({ signal, event, author, related, prevSto
                         {/* Related Stories */}
                         {related.length > 0 && (
                             <div className="mt-16">
-                                <h3 className="text-2xl font-bold text-slate-900 mb-8 flex items-center gap-2">
+                                <h2 className="text-2xl font-bold text-slate-900 mb-8 flex items-center gap-2">
                                     <Sparkles className="w-5 h-5 text-brand-blue" />
                                     Related Intelligence Coverage
-                                </h3>
+                                </h2>
                                 <div className="grid md:grid-cols-2 gap-6">
                                     {related.map((item: any) => (
                                         <Link key={item.id} href={getNewsUrl(item)} className="block h-full group">

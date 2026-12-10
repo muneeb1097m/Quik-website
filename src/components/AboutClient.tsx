@@ -91,7 +91,7 @@ export default function AboutClient() {
                             opacity: [0.1, 0.15, 0.1]
                         }}
                         transition={{ duration: 8, repeat: Infinity }}
-                        className="absolute top-[-10%] right-[-5%] w-[800px] h-[800px] bg-brand-green/5 rounded-full blur-[100px]"
+                        className="absolute top-[-10%] right-[-5%] w-[800px] h-[800px] bg-brand-green/5 rounded-full [mask-image:radial-gradient(closest-side,#000,transparent)]"
                     />
                     <motion.div
                         animate={{
@@ -99,7 +99,7 @@ export default function AboutClient() {
                             y: [20, -20, 20]
                         }}
                         transition={{ duration: 10, repeat: Infinity }}
-                        className="absolute bottom-[10%] left-[-10%] w-[600px] h-[600px] bg-brand-blue/5 rounded-full blur-[120px]"
+                        className="absolute bottom-[10%] left-[-10%] w-[600px] h-[600px] bg-brand-blue/5 rounded-full [mask-image:radial-gradient(closest-side,#000,transparent)]"
                     />
                 </div>
 
@@ -148,7 +148,7 @@ export default function AboutClient() {
                 <div className="relative z-10 max-w-7xl mx-auto px-8 mb-40">
                     <div className="bg-white rounded-[3rem] p-12 lg:p-20 shadow-2xl shadow-slate-200/50 border border-slate-100 flex flex-col lg:flex-row gap-20 items-center overflow-hidden relative">
                         {/* Decor bg */}
-                        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-slate-50 rounded-full blur-[80px] -translate-y-1/2 translate-x-1/2 pointer-events-none" />
+                        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-slate-50 rounded-full [mask-image:radial-gradient(closest-side,#000,transparent)] -translate-y-1/2 translate-x-1/2 pointer-events-none" />
 
                         <div className="lg:w-1/2 relative z-10">
                             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold uppercase tracking-wider mb-8 border border-slate-200">

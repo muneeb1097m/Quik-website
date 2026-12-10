@@ -89,8 +89,8 @@ export default async function AuthorProfilePage({ params }: AuthorPageProps) {
             />
 
             {/* Background Gradients */}
-            <div className="fixed top-[-10%] left-[-10%] w-[700px] h-[700px] bg-brand-blue/5 rounded-full blur-[120px] pointer-events-none" />
-            <div className="fixed bottom-[-10%] right-[-10%] w-[600px] h-[600px] bg-brand-green/5 rounded-full blur-[100px] pointer-events-none" />
+            <div className="fixed top-[-10%] left-[-10%] w-[700px] h-[700px] bg-brand-blue/5 rounded-full [mask-image:radial-gradient(closest-side,#000,transparent)] pointer-events-none" />
+            <div className="fixed bottom-[-10%] right-[-10%] w-[600px] h-[600px] bg-brand-green/5 rounded-full [mask-image:radial-gradient(closest-side,#000,transparent)] pointer-events-none" />
 
             <main className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-36 pb-24 relative z-10">
                 {/* Back Link */}

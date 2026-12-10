@@ -57,8 +57,8 @@ export default async function NewsIndexPage({
     return (
         <div className="min-h-screen bg-slate-50 relative overflow-hidden">
             {/* Background Gradients */}
-            <div className="fixed top-[-10%] left-[-10%] w-[800px] h-[800px] bg-brand-green/5 rounded-full blur-[120px] pointer-events-none" />
-            <div className="fixed top-[20%] right-[-10%] w-[600px] h-[600px] bg-brand-red/5 rounded-full blur-[100px] pointer-events-none" />
+            <div className="fixed top-[-10%] left-[-10%] w-[800px] h-[800px] bg-brand-green/5 rounded-full [mask-image:radial-gradient(closest-side,#000,transparent)] pointer-events-none" />
+            <div className="fixed top-[20%] right-[-10%] w-[600px] h-[600px] bg-brand-red/5 rounded-full [mask-image:radial-gradient(closest-side,#000,transparent)] pointer-events-none" />
 
             <main className="max-w-[1400px] mx-auto px-6 pt-40 pb-20 relative z-10">
                 <h1 className="text-4xl font-bold text-slate-900 mb-4 tracking-tight">
