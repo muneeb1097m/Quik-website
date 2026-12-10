@@ -1,7 +1,7 @@
 import { getAuthor, getAllAuthors } from '@/lib/authors';
 import { db } from '@/lib/qie/db';
 import { SignalCard } from '@/components/SignalCard';
-import { generateAuthorProfileSchema, getBaseUrl } from '@/lib/seo';
+import { generateAuthorProfileSchema, getBaseUrl, jsonLd } from '@/lib/seo';
 import { formatMetaTitle, formatMetaDescription } from '@/lib/utils';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -85,7 +85,7 @@ export default async function AuthorProfilePage({ params }: AuthorPageProps) {
             {/* Structured Data */}
             <script
                 type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(authorSchema) }}
+                dangerouslySetInnerHTML={{ __html: jsonLd(authorSchema) }}
             />
 
             {/* Background Gradients */}

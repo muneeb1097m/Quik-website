@@ -3,7 +3,7 @@ import { SignalCard } from '@/components/SignalCard';
 import { notFound } from 'next/navigation';
 import { NewsEvent } from '@/types';
 import { getAllTopics } from '@/lib/topics';
-import { generateBreadcrumbSchema, getBaseUrl } from '@/lib/seo';
+import { generateBreadcrumbSchema, getBaseUrl, jsonLd } from '@/lib/seo';
 import { formatMetaTitle, formatMetaDescription } from '@/lib/utils';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -135,7 +135,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
             {/* Breadcrumb Structured Data */}
             <script
                 type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+                dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbSchema) }}
             />
 
             {/* Background Gradients */}

@@ -3,6 +3,11 @@ import { DEFAULT_AUTHOR } from './authors';
 import { getAllTopics } from './topics';
 import { decodeHtmlEntities, stripHtml, slugify, getNewsUrl } from './utils';
 
+/** Serialize JSON-LD for a <script> tag; escaping "<" stops text like "</script>" in a headline from breaking out. */
+export function jsonLd(data: unknown): string {
+    return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
 /**
  * Articles shorter than this (~300 words) are noindexed and left out of the sitemap.
  * Measured in characters so the sitemap can filter in Postgres cheaply; keep both uses on this helper.

@@ -1,7 +1,7 @@
 import { getTopic, getAllTopics, isTopicIndexable } from '@/lib/topics';
 import { db } from '@/lib/qie/db';
 import { SignalCard } from '@/components/SignalCard';
-import { generateTopicCollectionSchema, generateBreadcrumbSchema, getBaseUrl } from '@/lib/seo';
+import { generateTopicCollectionSchema, generateBreadcrumbSchema, getBaseUrl, jsonLd } from '@/lib/seo';
 import { getCategorySlug, formatMetaTitle, formatMetaDescription } from '@/lib/utils';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -101,11 +101,11 @@ export default async function TopicHubPage({ params }: TopicPageProps) {
             {/* Structured Data */}
             <script
                 type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionSchema) }}
+                dangerouslySetInnerHTML={{ __html: jsonLd(collectionSchema) }}
             />
             <script
                 type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+                dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbSchema) }}
             />
 
             {/* Background Gradients */}

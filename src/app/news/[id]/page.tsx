@@ -3,7 +3,7 @@ import { db } from '@/lib/qie/db';
 import { notFound, permanentRedirect } from 'next/navigation';
 import NewsDetailView from '@/components/NewsDetailView';
 import { serialize, extractSignalIdFromParam, formatMetaTitle, formatMetaDescription, getNewsUrl, getCategorySlug } from '@/lib/utils';
-import { generateNewsArticleSchema, generateBreadcrumbSchema, getBaseUrl, isThinArticle } from '@/lib/seo';
+import { generateNewsArticleSchema, generateBreadcrumbSchema, getBaseUrl, isThinArticle, jsonLd } from '@/lib/seo';
 import { DEFAULT_AUTHOR } from '@/lib/authors';
 
 import type { Metadata } from 'next';
@@ -142,12 +142,12 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ id:
             {/* NewsArticle Structured Data (schema.org/NewsArticle) */}
             <script
                 type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(newsArticleJsonLd) }}
+                dangerouslySetInnerHTML={{ __html: jsonLd(newsArticleJsonLd) }}
             />
             {/* BreadcrumbList Structured Data */}
             <script
                 type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+                dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbJsonLd) }}
             />
 
             <NewsDetailView
