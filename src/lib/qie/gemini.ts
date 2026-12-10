@@ -55,7 +55,7 @@ export class GeminiSynthesizer {
                 return await executor(modelName, genAI);
             } catch (err: any) {
                 const errMsg = err?.message || String(err);
-                console.warn(`[Gemini Fallback] Model "${modelName}" failed (${errMsg.slice(0, 120)}...). Trying next model...`);
+                console.warn(`[Gemini Fallback] Model "${modelName}" failed (${errMsg.replace(/Error fetching from \S+/, '').slice(0, 160)}). Trying next model...`);
                 lastError = err;
             }
         }
@@ -66,7 +66,8 @@ export class GeminiSynthesizer {
     async rewriteStory(
         rawHeadline: string,
         rawSnippet: string,
-        sourceName?: string
+        sourceName?: string,
+        minWords = 400
     ): Promise<{ headline: string; summary: string; category: string; fullReport: string; wordCount: number }> {
         const cleanedSnippet = stripHtml(rawSnippet)
             .replace(/The post .* appeared first on .*/gi, '')
@@ -121,8 +122,8 @@ TASK: Write an original news article based only on the source above. Return JSON
                 }
 
                 const words = json.fullReport.split(/\s+/).filter(Boolean).length;
-                if (words < 400) {
-                    throw new Error(`Generated fullReport is too short (${words} words). Minimum is 400.`);
+                if (words < minWords) {
+                    throw new Error(`Generated fullReport is too short (${words} words). Minimum is ${minWords}.`);
                 }
 
                 return {

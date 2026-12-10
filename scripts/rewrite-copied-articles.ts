@@ -75,7 +75,7 @@ async function main() {
         while (queue.length) {
             const row = queue.shift()!;
             try {
-                const out = await writer.rewriteStory(row.headline, row.fullReport.slice(0, MAX_SOURCE_CHARS), row.source || undefined);
+                const out = await writer.rewriteStory(row.headline, row.fullReport.slice(0, MAX_SOURCE_CHARS), row.source || undefined, 280);
                 if (out.fullReport.length < THIN_ARTICLE_CHARS) throw new Error('rewrite too short');
                 if (!out.summary || out.summary.length < 40) throw new Error('missing summary');
 
