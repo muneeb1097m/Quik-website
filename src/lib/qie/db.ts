@@ -33,13 +33,31 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
     },
 });
 
-const cachedOrRaw = async <T>(fn: () => Promise<T>, keys: string[], opts?: any): Promise<T> => {
+// Cached read. Query functions THROW on database errors so a failed query is never stored in the
+// data cache (Vercel keeps it across deploys). On failure we retry once uncached, then fall back
+// (lists) or rethrow (single records -> the page errors with a 5xx, which Google retries, instead of a cached 404).
+const NO_FALLBACK = Symbol('no-fallback');
+const cachedOrRaw = async <T>(
+    fn: () => Promise<T>,
+    keys: string[],
+    opts?: any,
+    fallback: T | typeof NO_FALLBACK = NO_FALLBACK
+): Promise<T> => {
     try {
         return await unstable_cache(fn, keys, opts)();
-    } catch {
-        return await fn();
+    } catch (cacheErr) {
+        try {
+            return await fn();
+        } catch (err) {
+            console.error(`[db] ${keys[0]} failed:`, err ?? cacheErr);
+            if (fallback !== NO_FALLBACK) return fallback;
+            throw err;
+        }
     }
 };
+
+// PostgREST "no rows" from .single(): a real not-found, safe to cache as null
+const isNotFound = (error: { code?: string } | null) => error?.code === 'PGRST116';
 
 // Helper accessor for Supabase Events
 export const db = {
@@ -64,10 +82,11 @@ export const db = {
                     .select('*, sources:Source(*), signals:Signal(*)')
                     .eq('id', id)
                     .single();
-                if (error) { console.error(error); return null; }
+                if (isNotFound(error)) return null;
+                if (error) throw error;
                 return data;
             },
-            [`event-${id}-v10`],
+            [`event-${id}-v11`],
             { revalidate: 86400 }
         );
     },
@@ -79,10 +98,11 @@ export const db = {
                     .select('id, headline, summary, fullReport, imageUrl, generatedAt, eventId, event:NewsEvent(id, title, category, status, detectedAt, lastUpdatedAt, confidenceScore, sources:Source(*))')
                     .eq('id', id)
                     .single();
-                if (error) { console.error(error); return null; }
+                if (isNotFound(error)) return null;
+                if (error) throw error;
                 return data;
             },
-            [`signal-${id}-v12`],
+            [`signal-${id}-v13`],
             { revalidate: 3600, tags: [`signal-${id}`, 'signals'] }
         );
     },
@@ -90,32 +110,30 @@ export const db = {
     getAdjacentSignals: async (generatedAt: string, currentId: string) => {
         return cachedOrRaw(
             async () => {
-                try {
-                    const [prevRes, nextRes] = await Promise.all([
-                        supabase.from('Signal')
-                            .select('id, headline, imageUrl, generatedAt')
-                            .lt('generatedAt', generatedAt)
-                            .order('generatedAt', { ascending: false })
-                            .limit(1)
-                            .maybeSingle(),
-                        supabase.from('Signal')
-                            .select('id, headline, imageUrl, generatedAt')
-                            .gt('generatedAt', generatedAt)
-                            .order('generatedAt', { ascending: true })
-                            .limit(1)
-                            .maybeSingle()
-                    ]);
-                    return {
-                        prev: prevRes.data || null,
-                        next: nextRes.data || null
-                    };
-                } catch (e) {
-                    console.error('getAdjacentSignals error:', e);
-                    return { prev: null, next: null };
-                }
+                const [prevRes, nextRes] = await Promise.all([
+                    supabase.from('Signal')
+                        .select('id, headline, imageUrl, generatedAt')
+                        .lt('generatedAt', generatedAt)
+                        .order('generatedAt', { ascending: false })
+                        .limit(1)
+                        .maybeSingle(),
+                    supabase.from('Signal')
+                        .select('id, headline, imageUrl, generatedAt')
+                        .gt('generatedAt', generatedAt)
+                        .order('generatedAt', { ascending: true })
+                        .limit(1)
+                        .maybeSingle()
+                ]);
+                if (prevRes.error) throw prevRes.error;
+                if (nextRes.error) throw nextRes.error;
+                return {
+                    prev: prevRes.data || null,
+                    next: nextRes.data || null
+                };
             },
-            [`adjacent-${currentId}-v1`],
-            { revalidate: 3600 }
+            [`adjacent-${currentId}-v2`],
+            { revalidate: 3600 },
+            { prev: null, next: null }
         );
     },
 
@@ -170,13 +188,14 @@ export const db = {
                 }
 
                 const { data, error } = await query;
-                if (error) { console.error("getSignals Error:", error); return []; }
+                if (error) throw error;
                 
                 const cleanData = deduplicateSignals(data || []);
                 return cleanData;
             },
-            [`signals-${category || 'all'}-${limit || 0}-${skip || 0}-v16`],
-            { revalidate: 43200, tags: ['signals'] } // 12-hour cache fallback, invalidated on-demand when cron adds new news
+            [`signals-${category || 'all'}-${limit || 0}-${skip || 0}-v17`],
+            { revalidate: 43200, tags: ['signals'] }, // 12-hour cache fallback, invalidated on-demand when cron adds new news
+            []
         );
     },
 
@@ -191,9 +210,8 @@ export const db = {
                     supabase.from('NewsEvent').select('id, title, category, sources:Source(*)').order('detectedAt', { ascending: false }).limit(20)
                 ]);
 
-                if (trendingReq.error) console.error("getHomePageData trending error:", trendingReq.error.message, trendingReq.error.code, trendingReq.error.details);
-                if (signalsReq.error) console.error("getHomePageData signals error:", signalsReq.error.message, signalsReq.error.code, signalsReq.error.details);
-                if (eventsReq.error) console.error("getHomePageData events error:", eventsReq.error.message, eventsReq.error.code, eventsReq.error.details);
+                const failed = trendingReq.error || signalsReq.error || eventsReq.error;
+                if (failed) throw failed;
 
                 return {
                     trending: deduplicateSignals(trendingReq.data || []),
@@ -201,7 +219,7 @@ export const db = {
                     events: eventsReq.data || []
                 };
             },
-            ['home-page-data-v11'],
+            ['home-page-data-v12'],
             { revalidate: 43200, tags: ['signals'] }
         ).catch((err: any) => {
             console.error("getHomePageData caught error:", err);
