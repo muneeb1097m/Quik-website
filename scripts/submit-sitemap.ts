@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { supabase } from '../src/lib/qie/db';
 import { getNewsUrl } from '../src/lib/utils';
 import { TOPICS } from '../src/lib/topics';
+import { isThinArticle } from '../src/lib/seo';
 
 async function submitSitemaps() {
     console.log('🚀 Starting Sitemap & URL Submission to Search Engines...\n');
@@ -9,11 +10,6 @@ async function submitSitemaps() {
     const host = 'www.quiknews.online';
     const key = '83b4c92a5d9146df';
     const keyLocation = `https://${host}/${key}.txt`;
-
-    const sitemaps = [
-        `https://${host}/sitemap.xml`,
-        `https://${host}/news-sitemap.xml`
-    ];
 
     // 1. Collect Core URLs
     const coreUrls = [
@@ -46,13 +42,15 @@ async function submitSitemaps() {
     console.log('📦 Fetching latest articles from database...');
     const { data: signals, error } = await supabase
         .from('Signal')
-        .select('id, headline, generatedAt')
+        .select('id, headline, generatedAt, fullReport')
+        .lt('generatedAt', new Date().toISOString())
         .order('generatedAt', { ascending: false })
-        .limit(100);
+        .limit(300);
 
     const articleUrls: string[] = [];
     if (signals && signals.length > 0) {
-        for (const s of signals) {
+        // Only submit pages that are indexable (thin articles are noindex).
+        for (const s of signals.filter(s => !isThinArticle(s.fullReport)).slice(0, 100)) {
             articleUrls.push(`https://${host}${getNewsUrl(s)}`);
         }
     }
@@ -94,27 +92,6 @@ async function submitSitemaps() {
         }
     }
 
-    // 5. Ping Search Engine Sitemap Endpoints
-    console.log('\n📡 Pinging Search Engine Sitemap Endpoints...');
-    for (const sitemapUrl of sitemaps) {
-        // Bing Ping
-        try {
-            const bingPing = `https://www.bing.com/ping?sitemap=${encodeURIComponent(sitemapUrl)}`;
-            const res = await fetch(bingPing);
-            console.log(`   Bing Ping (${sitemapUrl.split('/').pop()}): HTTP ${res.status}`);
-        } catch (e: any) {
-            console.log(`   Bing Ping error:`, e.message);
-        }
-
-        // Google Ping (Notice: Google deprecated public ping endpoint in late 2023, but we log the status)
-        try {
-            const googlePing = `https://www.google.com/ping?sitemap=${encodeURIComponent(sitemapUrl)}`;
-            const res = await fetch(googlePing);
-            console.log(`   Google Ping (${sitemapUrl.split('/').pop()}): HTTP ${res.status}`);
-        } catch (e: any) {
-            console.log(`   Google Ping error:`, e.message);
-        }
-    }
 
     console.log('\n🎉 Sitemap and IndexNow Submission Process Completed!');
 }
