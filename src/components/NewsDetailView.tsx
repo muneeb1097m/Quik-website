@@ -218,9 +218,9 @@ export default function NewsDetailView({ signal, event, author, related, prevSto
             <main className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-24 lg:pt-32 pb-20 relative z-10">
                 {/* Visible Breadcrumbs */}
                 <nav className="flex items-center gap-2 text-xs font-semibold text-slate-500 mb-8" aria-label="Breadcrumb">
-                    <Link href="/" className="hover:text-slate-900 transition-colors">Home</Link>
+                    <Link href="/" className="inline-flex items-center min-h-6 hover:text-slate-900 transition-colors">Home</Link>
                     <ChevronRight className="w-3.5 h-3.5" />
-                    <Link href={`/${getCategorySlug(event.category)}`} className="hover:text-slate-900 transition-colors">
+                    <Link href={`/${getCategorySlug(event.category)}`} className="inline-flex items-center min-h-6 hover:text-slate-900 transition-colors">
                         {event.category || 'News'}
                     </Link>
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -308,7 +308,6 @@ export default function NewsDetailView({ signal, event, author, related, prevSto
                             <div className="space-y-3 pt-2">
                                 <button
                                     onClick={handleShare}
-                                    aria-label="Share Article"
                                     className="w-full flex items-center justify-center gap-2 bg-slate-900 text-white font-bold py-3 rounded-xl hover:bg-slate-800 transition-all active:scale-[0.98] text-sm"
                                 >
                                     {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4" />}
@@ -486,9 +485,9 @@ export default function NewsDetailView({ signal, event, author, related, prevSto
                                                     </div>
                                                 )}
                                                 <div className="p-6 flex flex-col flex-1">
-                                                    <h4 className="font-bold text-slate-900 group-hover:text-brand-blue transition-colors mb-2 line-clamp-2">
+                                                    <h3 className="font-bold text-slate-900 group-hover:text-brand-blue transition-colors mb-2 line-clamp-2">
                                                         {decodeHtmlEntities(item.headline)}
-                                                    </h4>
+                                                    </h3>
                                                     <div className="mt-auto pt-2 text-xs text-slate-500 font-medium" suppressHydrationWarning>
                                                         {new Date(item.generatedAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                                                     </div>

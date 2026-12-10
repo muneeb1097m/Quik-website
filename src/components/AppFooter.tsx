@@ -21,7 +21,7 @@ export default function AppFooter() {
 
                         <NewsletterForm />
 
-                        <p className="text-xs text-slate-600 mt-4">
+                        <p className="text-xs text-slate-400 mt-4">
                             Free forever. No credit card required.
                         </p>
                     </div>
