@@ -3,6 +3,16 @@ import { DEFAULT_AUTHOR } from './authors';
 import { getAllTopics } from './topics';
 import { decodeHtmlEntities, stripHtml, slugify, getNewsUrl } from './utils';
 
+/**
+ * Articles shorter than this (~300 words) are noindexed and left out of the sitemap.
+ * Measured in characters so the sitemap can filter in Postgres cheaply; keep both uses on this helper.
+ */
+export const THIN_ARTICLE_CHARS = 1800;
+
+export function isThinArticle(fullReport?: string | null): boolean {
+    return (fullReport?.length ?? 0) < THIN_ARTICLE_CHARS;
+}
+
 export function getBaseUrl(): string {
     const url = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'https://www.quiknews.online').trim().replace(/\/$/, '');
     if (url.includes('quiknews.online') && !url.includes('www.quiknews.online')) {
@@ -28,8 +38,15 @@ export function generateNewsArticleSchema(
     const cleanHeadline = decodeHtmlEntities(stripHtml(signal.headline || ''));
     const cleanSummary = decodeHtmlEntities(stripHtml(signal.summary || signal.fullReport?.slice(0, 160) || cleanHeadline));
 
-    const publishedDate = signal.generatedAt ? new Date(signal.generatedAt).toISOString() : new Date().toISOString();
-    const modifiedDate = event?.lastUpdatedAt ? new Date(event.lastUpdatedAt).toISOString() : publishedDate;
+    // Never fall back to "now": a moving date makes every crawl look like a new publish
+    const toIso = (v?: string | Date | null) => {
+        if (!v) return undefined;
+        const d = new Date(v);
+        return isNaN(d.getTime()) ? undefined : d.toISOString();
+    };
+    const publishedDate = toIso(signal.generatedAt);
+    const modifiedDate = toIso(event?.lastUpdatedAt) || publishedDate;
+    const topicKeywords = extractEntities(`${cleanHeadline} ${signal.summary || ''} ${signal.fullReport || ''}`).map(t => t.name);
 
     // High quality image object representation
     const defaultImage = `${baseUrl}/og-default.png`;
@@ -76,7 +93,7 @@ export function generateNewsArticleSchema(
             '@id': canonicalUrl,
         },
         articleSection: category,
-        keywords: [category, 'Breaking News', 'Quik Intelligence', 'Real-Time News'].join(', '),
+        keywords: Array.from(new Set([category, ...topicKeywords])).join(', '),
         isAccessibleForFree: true,
     };
 }

@@ -101,11 +101,16 @@ export async function GET() {
                 console.log(`[${item.source}] Scraping full content for: ${item.headline}...`);
                 const scrapedData = await scrapeArticleContent(item.url);
                 const fullText = scrapedData.content;
-                const contextToAnalyze = fullText.length > 200 ? fullText : (item.contentSnippet || item.headline);
+                // Without the real article text the AI can only pad or invent: skip instead of publishing thin content
+                if (fullText.length < 1200) {
+                    console.warn(`[Quality Gate Reject] Could not scrape enough source text (${fullText.length} chars) for "${item.headline}". Skipping.`);
+                    return null;
+                }
+                const contextToAnalyze = fullText;
 
                 // Synthesize with Gemini
                 console.log(`[${item.source}] Synthesizing...`);
-                const aiResult = await synthesizer.rewriteStory(item.headline, contextToAnalyze);
+                const aiResult = await synthesizer.rewriteStory(item.headline, contextToAnalyze, item.source);
 
                 const wordCount = aiResult.fullReport.split(/\s+/).filter(Boolean).length;
                 if (wordCount < 400) {

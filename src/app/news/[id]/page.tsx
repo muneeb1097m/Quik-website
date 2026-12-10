@@ -1,9 +1,9 @@
 import { cache } from 'react';
 import { db } from '@/lib/qie/db';
-import { notFound, redirect, RedirectType } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import NewsDetailView from '@/components/NewsDetailView';
 import { serialize, extractSignalIdFromParam, formatMetaTitle, formatMetaDescription, getNewsUrl, getCategorySlug } from '@/lib/utils';
-import { generateNewsArticleSchema, generateBreadcrumbSchema, getBaseUrl } from '@/lib/seo';
+import { generateNewsArticleSchema, generateBreadcrumbSchema, getBaseUrl, isThinArticle } from '@/lib/seo';
 import { DEFAULT_AUTHOR } from '@/lib/authors';
 
 import type { Metadata } from 'next';
@@ -60,9 +60,14 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     const metaDescription = formatMetaDescription(signal.summary || signal.fullReport || signal.headline, 155);
     const canonicalUrl = `${baseUrl}${getNewsUrl(signal)}`;
 
+    // Thin articles stay reachable for readers but are kept out of Google's index,
+    // so they don't drag down how Google rates the rest of the site
+    const isThin = isThinArticle(signal.fullReport);
+
     return {
         title: metaTitle,
         description: metaDescription,
+        ...(isThin ? { robots: { index: false, follow: true } } : {}),
         openGraph: {
             title: metaTitle,
             description: metaDescription,
@@ -106,11 +111,11 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ id:
         notFound();
     }
 
-    // 3. Ensure Canonical Slug Redirect (301 Permanent Redirect for non-canonical URLs)
+    // 3. Ensure Canonical Slug Redirect (308 Permanent Redirect for non-canonical URLs)
     const canonicalPath = getNewsUrl(signal);
     const canonicalSlug = canonicalPath.replace('/news/', '');
     if (id !== canonicalSlug) {
-        redirect(canonicalPath, RedirectType.replace);
+        permanentRedirect(canonicalPath);
     }
 
     // Event is included in signal fetch

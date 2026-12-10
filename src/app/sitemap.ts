@@ -1,9 +1,9 @@
 import { MetadataRoute } from 'next';
-import { supabase } from '@/lib/qie/db';
+import pg from 'pg';
 import { getNewsUrl } from '@/lib/utils';
 import { getAllAuthors } from '@/lib/authors';
 import { getAllTopics } from '@/lib/topics';
-import { getBaseUrl } from '@/lib/seo';
+import { getBaseUrl, THIN_ARTICLE_CHARS } from '@/lib/seo';
 
 export const revalidate = 43200; // 12 hours
 
@@ -23,7 +23,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         '/terms',
     ].map((route) => ({
         url: `${baseUrl}${route}`,
-        lastModified: new Date(),
         changeFrequency: 'daily' as const,
         priority: route === '' ? 1.0 : 0.8,
     }));
@@ -39,7 +38,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         '/sports',
     ].map((route) => ({
         url: `${baseUrl}${route}`,
-        lastModified: new Date(),
         changeFrequency: 'daily' as const,
         priority: 0.9,
     }));
@@ -47,7 +45,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // 3. Topic Hub Routes
     const topicRoutes: MetadataRoute.Sitemap = getAllTopics().map((topic) => ({
         url: `${baseUrl}/topic/${topic.slug}`,
-        lastModified: new Date(),
         changeFrequency: 'daily' as const,
         priority: 0.85,
     }));
@@ -55,22 +52,33 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // 4. Author Profile Routes
     const authorRoutes: MetadataRoute.Sitemap = getAllAuthors().map((author) => ({
         url: `${baseUrl}/author/${author.slug}`,
-        lastModified: new Date(),
         changeFrequency: 'weekly' as const,
         priority: 0.7,
     }));
 
     // 5. Dynamic Indexable News Articles
     // Exclude articles younger than 48 hours from standard sitemap so they are served exclusively by news-sitemap.xml (prevents "Page in multiple sitemaps")
-    let newsRoutes: MetadataRoute.Sitemap = [];
+    const newsRoutes: MetadataRoute.Sitemap = [];
     try {
         const fortyEightHoursAgo = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
-        const { data: allSignals } = await supabase
-            .from('Signal')
-            .select('id, headline, title, imageUrl, generatedAt')
-            .lt('generatedAt', fortyEightHoursAgo)
-            .order('generatedAt', { ascending: false })
-            .limit(10000);
+        // Only articles long enough to be indexed (thin ones are noindexed on the page itself).
+        // Length is checked in Postgres so we never download 20k+ full article bodies.
+        const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+        let allSignals: { id: string; headline: string | null; generatedAt: Date | null }[] = [];
+        try {
+            const { rows } = await pool.query(
+                `select id, headline, "generatedAt"
+                   from "Signal"
+                  where "generatedAt" < $1
+                    and length(coalesce("fullReport", '')) >= $2
+                  order by "generatedAt" desc
+                  limit 45000`,
+                [fortyEightHoursAgo, THIN_ARTICLE_CHARS]
+            );
+            allSignals = rows;
+        } finally {
+            await pool.end();
+        }
 
         if (allSignals && allSignals.length > 0) {
             const seenUrls = new Set<string>([
@@ -81,15 +89,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             ]);
 
             for (const signal of allSignals) {
-                if (!signal.headline && !signal.title && !signal.id) continue;
-                const path = getNewsUrl(signal);
+                if (!signal.id) continue;
+                const path = getNewsUrl({ id: signal.id, headline: signal.headline ?? undefined });
                 const fullUrl = `${baseUrl}${path}`;
 
                 if (!seenUrls.has(fullUrl)) {
                     seenUrls.add(fullUrl);
+                    const lastMod = signal.generatedAt ? new Date(signal.generatedAt) : undefined;
                     newsRoutes.push({
                         url: fullUrl,
-                        lastModified: new Date(signal.generatedAt || Date.now()),
+                        ...(lastMod && !isNaN(lastMod.getTime()) ? { lastModified: lastMod } : {}),
                         changeFrequency: 'weekly' as const,
                         priority: 0.75,
                     });

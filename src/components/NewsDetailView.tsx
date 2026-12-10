@@ -7,9 +7,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { getNewsUrl, decodeHtmlEntities, getCategorySlug } from '@/lib/utils';
 import { extractEntities } from '@/lib/seo';
-import { AdsterraBanner } from '@/components/ads/AdsterraBanner';
-import { AdsterraNative } from '@/components/ads/AdsterraNative';
-import { ADSTERRA_CONFIG } from '@/lib/adsterra';
 
 interface NewsDetailViewProps {
     signal: any;
@@ -110,14 +107,22 @@ const FormattedReport = ({ content }: { content: string }) => {
                 const trimmed = block.trim();
 
                 // 1. Heading (### or ##)
-                if (trimmed.startsWith('#') || trimmed.startsWith('###') || trimmed.startsWith('##')) {
+                if (trimmed.startsWith('#')) {
                     const headingText = trimmed.replace(/^#+\s*/, '');
+                    // "##" (and legacy "#") are article sections -> H2 under the page H1; "###" and deeper -> H3
+                    const isSubSection = trimmed.startsWith('###');
                     return (
                         <div key={index} className="pt-6 pb-2 border-b border-slate-100 flex items-center gap-3">
                             <div className="w-1.5 h-6 bg-slate-900 rounded-full flex-shrink-0" />
-                            <h3 className="text-xl md:text-2xl font-extrabold text-slate-900 tracking-tight">
-                                {renderFormattedText(headingText)}
-                            </h3>
+                            {isSubSection ? (
+                                <h3 className="text-lg md:text-xl font-extrabold text-slate-900 tracking-tight">
+                                    {renderFormattedText(headingText)}
+                                </h3>
+                            ) : (
+                                <h2 className="text-xl md:text-2xl font-extrabold text-slate-900 tracking-tight">
+                                    {renderFormattedText(headingText)}
+                                </h2>
+                            )}
                         </div>
                     );
                 }
@@ -153,30 +158,6 @@ const FormattedReport = ({ content }: { content: string }) => {
                         <p className="text-slate-700 text-base md:text-lg leading-relaxed font-normal">
                             {renderFormattedText(trimmed, linkedSlugs)}
                         </p>
-                        {index === 1 && (
-                            <div className="my-6 flex justify-center not-prose">
-                                <div className="w-full flex justify-center">
-                                    <div className="hidden sm:block">
-                                        <AdsterraBanner
-                                            adKey={ADSTERRA_CONFIG.banner468x60.key || ADSTERRA_CONFIG.banner300x250.key}
-                                            width={ADSTERRA_CONFIG.banner468x60.key ? 468 : 300}
-                                            height={ADSTERRA_CONFIG.banner468x60.key ? 60 : 250}
-                                            formatName="In-Article Banner"
-                                            scriptDomain={ADSTERRA_CONFIG.banner468x60.scriptDomain}
-                                        />
-                                    </div>
-                                    <div className="block sm:hidden">
-                                        <AdsterraBanner
-                                            adKey={ADSTERRA_CONFIG.banner320x50.key}
-                                            width={320}
-                                            height={50}
-                                            formatName="Mobile Banner"
-                                            scriptDomain={ADSTERRA_CONFIG.banner320x50.scriptDomain}
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-                        )}
                     </React.Fragment>
                 );
             })}
@@ -246,27 +227,6 @@ export default function NewsDetailView({ signal, event, author, related, prevSto
                     <span className="text-slate-900 font-bold truncate max-w-xs">{signal.headline}</span>
                 </nav>
 
-                {/* Adsterra Top Article Leaderboard */}
-                <div className="mb-8 flex justify-center">
-                    <div className="hidden md:flex justify-center">
-                        <AdsterraBanner
-                            adKey={ADSTERRA_CONFIG.banner728x90.key}
-                            width={728}
-                            height={90}
-                            formatName="Desktop Leaderboard"
-                            scriptDomain={ADSTERRA_CONFIG.banner728x90.scriptDomain}
-                        />
-                    </div>
-                    <div className="flex md:hidden justify-center">
-                        <AdsterraBanner
-                            adKey={ADSTERRA_CONFIG.banner320x50.key}
-                            width={320}
-                            height={50}
-                            formatName="Mobile Leaderboard"
-                            scriptDomain={ADSTERRA_CONFIG.banner320x50.scriptDomain}
-                        />
-                    </div>
-                </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
                     {/* Left Column: Context & Metadata */}
@@ -367,26 +327,6 @@ export default function NewsDetailView({ signal, event, author, related, prevSto
                                 </button>
                             </div>
 
-                            {/* Adsterra Sidebar Banner */}
-                            <div className="pt-4 border-t border-slate-100 flex flex-col items-center">
-                                {ADSTERRA_CONFIG.banner300x250.key ? (
-                                    <AdsterraBanner
-                                        adKey={ADSTERRA_CONFIG.banner300x250.key}
-                                        width={300}
-                                        height={250}
-                                        formatName="Sidebar Banner"
-                                        scriptDomain={ADSTERRA_CONFIG.banner300x250.scriptDomain}
-                                    />
-                                ) : (
-                                    <AdsterraBanner
-                                        adKey={ADSTERRA_CONFIG.banner160x300.key}
-                                        width={160}
-                                        height={300}
-                                        formatName="Sidebar 160x300"
-                                        scriptDomain={ADSTERRA_CONFIG.banner160x300.scriptDomain}
-                                    />
-                                )}
-                            </div>
                         </div>
                     </div>
 
@@ -480,11 +420,6 @@ export default function NewsDetailView({ signal, event, author, related, prevSto
                             )}
                         </article>
 
-                        {/* Adsterra Native Banner Unit */}
-                        <AdsterraNative
-                            widgetKey={ADSTERRA_CONFIG.nativeBanner.key}
-                            scriptUrl={ADSTERRA_CONFIG.nativeBanner.scriptUrl}
-                        />
 
                         {/* Sequential Article Crawl Navigation (Prev / Next Story) */}
                         {(prevStory || nextStory) && (

@@ -223,13 +223,17 @@ export function formatMetaTitle(headline: string, suffix = ' | Quik', maxLen = 5
         return fullTitle;
     }
 
-    const targetHeadlineLen = maxLen - suffix.length;
-    if (targetHeadlineLen <= 10) {
-        return cleanHeadline.slice(0, maxLen);
+    // The headline matters more than the brand: drop the suffix before cutting words off the headline
+    const headlineMax = Math.max(maxLen, 65);
+    if (cleanHeadline.length <= headlineMax) {
+        return cleanHeadline;
     }
 
-    const truncated = cleanHeadline.slice(0, targetHeadlineLen).replace(/\s+[^\s]*$/, '');
-    return `${truncated}${suffix}`;
+    return cleanHeadline
+        .slice(0, headlineMax)
+        .replace(/[\s,:;\-–—]+[^\s]*$/, '') // drop the half-cut last word
+        .replace(/(\s+(for|of|to|in|on|at|by|with|and|or|the|a|an|as|from))+$/i, '') // don't end on a filler word
+        .replace(/[\s,:;\-–—]+$/, '');
 }
 
 /**

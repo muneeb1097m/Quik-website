@@ -4,8 +4,6 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { Toaster } from 'sonner';
 import { GoogleAnalytics } from '@next/third-parties/google';
-import Script from 'next/script';
-import { ADSTERRA_CONFIG } from '@/lib/adsterra';
 import { Navigation } from '@/components/Navigation';
 import AppFooter from '@/components/AppFooter';
 
@@ -19,10 +17,8 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.quiknews.online'),
-  title: {
-    default: 'Quik | AI-Powered Global News & Breaking Headlines',
-    template: '%s | Quik'
-  },
+  // No title template: every page already sets its own full title with the "| Quik" suffix
+  title: 'Quik | AI-Powered Global News & Breaking Headlines',
   description: 'Real-time global news powered by AI. Get breaking headlines, tech updates, business insights, and sports from around the world. Fast and verified.',
   keywords: [
     'AI News',
@@ -95,7 +91,6 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
-        <meta name="p:domain_verify" content="d1440e0087e5aea77d4c1319c5dfdd77" />
         <link rel="alternate" type="application/rss+xml" title="Quik News RSS Feed" href="/rss.xml" />
       </head>
       <body className={inter.className}>
@@ -137,14 +132,6 @@ export default function RootLayout({
 
         <GoogleAnalytics gaId="G-VDRE507J76" />
 
-        {/* Adsterra Social Bar */}
-        {ADSTERRA_CONFIG.socialBar.scriptUrl && (
-          <Script
-            src={ADSTERRA_CONFIG.socialBar.scriptUrl}
-            strategy="afterInteractive"
-            type="text/javascript"
-          />
-        )}
       </body>
     </html>
   );

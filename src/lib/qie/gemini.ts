@@ -1,21 +1,31 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { stripHtml, decodeHtmlEntities } from '@/lib/utils';
 
-// Ordered by speed, quota availability, and reliability
-const CANDIDATE_MODELS = [
+// Article writing: strongest Flash models first, Lite only as a last resort
+const WRITER_MODELS = [
+    'gemini-3.8-flash',
+    'gemini-3.7-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+];
+
+// Small utility tasks (pick a story, image keyword): cheap and fast is enough
+const UTILITY_MODELS = [
     'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
-    'gemini-3.8-flash',
     'gemini-3.6-flash',
 ];
 
-const SYSTEM_INSTRUCTION = `You are the Chief Investigative Editor and Senior Columnist of "Quik News". Your mission is to write authoritative, comprehensive, in-depth journalistic news analysis articles (650 - 1,000 words). Every article must be thorough, analytical, engaging, and structured with rich Markdown headings to satisfy the highest Google Search, Google News, and E-E-A-T editorial standards.
+const SYSTEM_INSTRUCTION = `You are a senior news editor at "Quik News", a Pakistan-based publication covering technology, AI, business, startups and world affairs for readers in Pakistan and South Asia.
 
-TONE & EDITORIAL STANDARDS:
-1. **Anti-AI Persona**: Write like a veteran Financial Times, Bloomberg, or Reuters investigative journalist. Strictly avoid AI clichés: "Delve", "Leverage", "Revolutionize", "Game-changer", "Foster", "Spearhead", "In the rapidly evolving landscape", "Unlock", "Seamless", "Testament to", "A beacon of".
-2. **Substance & Depth**: Never write superficial snippets or short 2-sentence summaries. Explore root causes, key stakeholders, concrete statistics, broader economic/market impacts, and historical context.
-3. **Evidence-Based Guardrails**: Ground all facts, figures, and direct quotes in the reported facts. Frame broader insights as analytical context.
-4. **Original Voice**: Produce an independent, authoritative Quik News intelligence report without boilerplate artifacts ("Read more...", "The post appeared first on...").
+Your job: turn one source report into an original, accurate, genuinely useful news article that adds value beyond the source.
+
+HARD RULES (never break these):
+1. Facts come ONLY from the source text. Never invent quotes, numbers, dates, names, studies or "experts". If the source does not say it, you do not say it.
+2. Attribute the reporting: mention the original outlet by name once early in the article (e.g. "according to Reuters").
+3. Never pad. If the source is short, write a shorter article. A tight 450-word article beats a padded 900-word one.
+4. Added value must be analysis, not invented fact: explain why it matters, who is affected, and, where it genuinely applies, what it means for Pakistan (users, businesses, prices, policy). Skip the Pakistan angle if it would be forced.
+5. Plain, specific, journalistic English. No AI cliches ("delve", "leverage", "game-changer", "in today's fast-paced world", "landscape", "testament to", "unlock", "seamless"). No hype, no clickbait.
 `;
 
 export class GeminiSynthesizer {
@@ -30,6 +40,7 @@ export class GeminiSynthesizer {
     }
 
     private async callWithModelFallback<T>(
+        models: string[],
         executor: (modelName: string, genAI: GoogleGenerativeAI) => Promise<T>
     ): Promise<T> {
         const genAI = this.getGenAI();
@@ -39,7 +50,7 @@ export class GeminiSynthesizer {
 
         let lastError: any = null;
 
-        for (const modelName of CANDIDATE_MODELS) {
+        for (const modelName of models) {
             try {
                 return await executor(modelName, genAI);
             } catch (err: any) {
@@ -54,51 +65,39 @@ export class GeminiSynthesizer {
 
     async rewriteStory(
         rawHeadline: string,
-        rawSnippet: string
+        rawSnippet: string,
+        sourceName?: string
     ): Promise<{ headline: string; summary: string; category: string; fullReport: string; wordCount: number }> {
         const cleanedSnippet = stripHtml(rawSnippet)
             .replace(/The post .* appeared first on .*/gi, '')
             .replace(/Read More\s*.*/gi, '')
             .trim();
 
-        const prompt = `RAW HEADLINE: "${rawHeadline}"
+        const sourceLine = sourceName ? `SOURCE OUTLET: ${sourceName}\n` : '';
+        const prompt = `${sourceLine}RAW HEADLINE: "${rawHeadline}"
 RAW SOURCE CONTENT:
 "${cleanedSnippet}"
 
-TASK: Produce an exhaustive, full-length, comprehensive news analysis article (650 to 950+ words) suitable for Google News, Google Search indexing, and professional news readers.
+TASK: Write an original news article based only on the source above. Return JSON with these fields:
 
-STRUCTURE REQUIREMENTS:
-1. "headline": Authoritative, factual, active-voice, SEO-optimized headline (35-90 characters). No clickbait.
-2. "summary": A compelling 2-sentence executive summary (45-80 words) summarizing the core event and its primary consequence.
-3. "category": "Technology" | "Business" | "Pakistan" | "Global" | "Sports" | "AI" | "Auto" | "Startups"
-4. "fullReport": An extensive, high-value Markdown article (650 - 950+ words) strictly formatted with the following sections:
-   
-   Start directly with 2 to 3 rich, detailed introductory paragraphs explaining the news event, the key figures/organizations involved, the latest announcements, and the immediate context.
-   
-   ### Key Developments & Policy Breakdown
-   - Provide 4 to 6 detailed bullet points breaking down specific data points, dates, policy decisions, and verified statements.
-   
-   ### In-Depth Analysis & Real-World Impact
-   - 2 to 3 detailed paragraphs analyzing the economic, market, regulatory, or societal ripple effects. Explain what this means for stakeholders, consumers, or industry competitors.
-   
-   ### Background, Preceding Events & Historical Context
-   - 2 detailed paragraphs explaining the broader history and timeline. Mention preceding policy shifts, previous market conditions, or earlier related developments.
-   
-   > [A compelling pull-quote or central takeaway summarizing the broader significance]
-   
-   ### Strategic Outlook & What to Watch Next
-   - 2 detailed paragraphs analyzing upcoming implementation timelines, potential obstacles, upcoming regulatory decisions, or what readers should monitor in the coming weeks.
-
-CRITICAL REQUIREMENT: "fullReport" MUST be a detailed, rich, multi-paragraph markdown article with at least 600 words. Do not truncate.`;
+1. "headline": 50-70 characters. Put the main keyword (person, company, product, place) in the first few words. Factual, specific, no clickbait, no "Here's why".
+2. "summary": 2 sentences (40-70 words): what happened and why it matters.
+3. "category": one of "Technology" | "Business" | "Pakistan" | "Global" | "Sports" | "AI" | "Auto" | "Startups"
+4. "fullReport": Markdown article, 450-900 words depending on how much real information the source has.
+   - Open with 2 short paragraphs that answer who, what, when, where (the most important fact first). Name the source outlet here.
+   - Then 2 to 4 sections, each starting with a "## " heading WRITTEN FOR THIS STORY (for example "## What the new PTA rule changes for users", never generic headings like "Key Developments" or "Background").
+   - Use a bullet list only where it genuinely helps (figures, steps, specs).
+   - End with a short "## What happens next" section ONLY if the source gives real next steps or dates.
+   - No invented quotes. A ">" blockquote is allowed only for a real quote that appears in the source.`;
 
         try {
-            const parsed = await this.callWithModelFallback(async (modelName, genAI) => {
+            const parsed = await this.callWithModelFallback(WRITER_MODELS, async (modelName, genAI) => {
                 const model = genAI.getGenerativeModel({
                     model: modelName,
                     systemInstruction: SYSTEM_INSTRUCTION,
                     generationConfig: {
                         responseMimeType: 'application/json',
-                        temperature: 0.65,
+                        temperature: 0.5,
                     },
                 });
 
@@ -122,8 +121,8 @@ CRITICAL REQUIREMENT: "fullReport" MUST be a detailed, rich, multi-paragraph mar
                 }
 
                 const words = json.fullReport.split(/\s+/).filter(Boolean).length;
-                if (words < 500) {
-                    throw new Error(`Generated fullReport is too short (${words} words). Minimum required is 550 words for Google indexation.`);
+                if (words < 400) {
+                    throw new Error(`Generated fullReport is too short (${words} words). Minimum is 400.`);
                 }
 
                 return {
@@ -149,15 +148,16 @@ CRITICAL REQUIREMENT: "fullReport" MUST be a detailed, rich, multi-paragraph mar
             const list = items
                 .map((item, index) => `${index}: ${item.headline} - ${item.contentSnippet.slice(0, 100)}`)
                 .join('\n');
-            const prompt = `From the following list of news articles, identify the SINGLE most high-impact, trending, or significant story for an international audience interested in Global Affairs, Technology, AI, Innovation, and Business. 
-Prioritize global breaking news, major tech advancements, and world business trends. Regional/local stories should only be selected if they represent major historic events.
+            const prompt = `From the following list of news articles, pick the SINGLE story that readers in Pakistan interested in technology, AI, business, startups and world affairs are most likely to search for today.
+Prefer: major tech/AI launches and policy, Pakistani tech, telecom, startup and economy news, and global business news with a clear impact on Pakistan.
+Avoid: minor local incidents, celebrity gossip, and stories with very little factual content.
 
 ARTICLES:
 ${list}
 
 Return ONLY the index number (0, 1, 2, etc.) of the selected article. No text, just the number.`;
 
-            return await this.callWithModelFallback(async (modelName, genAI) => {
+            return await this.callWithModelFallback(UTILITY_MODELS, async (modelName, genAI) => {
                 const model = genAI.getGenerativeModel({ model: modelName });
                 const result = await model.generateContent(prompt);
                 const text = result.response.text().trim();
@@ -180,7 +180,7 @@ Return ONLY the index number (0, 1, 2, etc.) of the selected article. No text, j
 Headline: "${headline}"
 Output (Just the 2 words):`;
 
-            return await this.callWithModelFallback(async (modelName, genAI) => {
+            return await this.callWithModelFallback(UTILITY_MODELS, async (modelName, genAI) => {
                 const model = genAI.getGenerativeModel({ model: modelName });
                 const result = await model.generateContent(prompt);
                 return result.response.text().trim() || 'Technology';

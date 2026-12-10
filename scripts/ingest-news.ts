@@ -121,11 +121,16 @@ export async function runIngestion() {
         console.log(`[Scraper] Scraping full content from: ${selectedItem.url}...`);
         const scrapedData = await scrapeArticleContent(selectedItem.url);
         const fullText = scrapedData.content;
-        const contextToAnalyze = fullText.length > 200 ? fullText : (selectedItem.contentSnippet || selectedItem.headline);
+        // Without the real article text the AI can only pad or invent: skip instead of publishing thin content
+        if (fullText.length < 1200) {
+            console.warn(`[Quality Gate Reject] Could not scrape enough source text (${fullText.length} chars) for "${selectedItem.headline}". Skipping.`);
+            return;
+        }
+        const contextToAnalyze = fullText;
 
         // Synthesize with Gemini
         console.log('[AI Synthesizer] Rewriting and analyzing story with Gemini...');
-        const aiResult = await synthesizer.rewriteStory(selectedItem.headline, contextToAnalyze);
+        const aiResult = await synthesizer.rewriteStory(selectedItem.headline, contextToAnalyze, selectedItem.source);
 
         const wordCount = aiResult.fullReport.split(/\s+/).filter(Boolean).length;
         if (wordCount < 400) {

@@ -97,6 +97,11 @@ export function LandingPage({ mainStory, mainStoryEvent, gridStories, children }
 
             <main className="max-w-[1600px] mx-auto px-4 md:px-8 pt-24 lg:pt-40 pb-20 relative z-10">
 
+                {/* Stable keyword H1 for the homepage; story headlines below are H2 */}
+                <h1 className="text-sm md:text-base font-bold uppercase tracking-wider text-slate-500 mb-4 md:mb-6">
+                    Quik News: Latest Tech, AI, Business &amp; Pakistan News
+                </h1>
+
                 {/* HERO: Asymmetrical Bento Grid - RESTORED INSTANT RENDER (LCP FIX) */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6 h-auto min-h-[500px] lg:h-[600px] mb-12 lg:mb-20">
 
@@ -142,9 +147,9 @@ export function LandingPage({ mainStory, mainStoryEvent, gridStories, children }
                                             </div>
                                         </div>
                                         <div className="overflow-hidden">
-                                            <h1 className="text-3xl md:text-5xl lg:text-7xl font-extrabold text-white leading-[1.1] md:leading-[1] max-w-4xl tracking-tight mb-4 md:mb-6 drop-shadow-xl">
+                                            <h2 className="text-3xl md:text-5xl lg:text-7xl font-extrabold text-white leading-[1.1] md:leading-[1] max-w-4xl tracking-tight mb-4 md:mb-6 drop-shadow-xl">
                                                 {decodeHtmlEntities(mainStory.headline) || 'Real-Time Global News & AI Intelligence'}
-                                            </h1>
+                                            </h2>
                                         </div>
                                         <div className="flex items-center gap-4 text-slate-300 font-medium text-sm md:text-base">
                                             <span>{mainStoryEvent?.sources[0]?.name || 'N/A'}</span>
@@ -160,9 +165,9 @@ export function LandingPage({ mainStory, mainStoryEvent, gridStories, children }
                                 )}
                                 {!mainStory && (
                                     <div className="absolute inset-0 p-6 md:p-12 flex flex-col justify-end">
-                                        <h1 className="text-3xl md:text-5xl lg:text-7xl font-extrabold text-white leading-[1.1] md:leading-[1] max-w-4xl tracking-tight mb-4 md:mb-6 drop-shadow-xl">
+                                        <h2 className="text-3xl md:text-5xl lg:text-7xl font-extrabold text-white leading-[1.1] md:leading-[1] max-w-4xl tracking-tight mb-4 md:mb-6 drop-shadow-xl">
                                             Quik News — Real-Time Global News &amp; AI Intelligence
-                                        </h1>
+                                        </h2>
                                     </div>
                                 )}
                             </div>
