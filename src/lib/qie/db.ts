@@ -58,7 +58,7 @@ const cachedOrRaw = async <T>(
 
 // Some stored headlines contain raw HTML entities from RSS feeds (e.g. "&#8217;").
 // Decode text fields once here so every page renders clean text.
-const TEXT_FIELDS = ['headline', 'summary', 'title'] as const;
+const TEXT_FIELDS = ['headline', 'summary', 'title', 'fullReport'] as const;
 function cleanText<T>(row: T): T {
     if (!row || typeof row !== 'object') return row;
     const out: any = { ...(row as any) };
@@ -310,7 +310,7 @@ export const db = {
                 summary: decodeHtmlEntities(data.summary || ''),
                 generatedAt: new Date(data.generatedAt).toISOString(),
                 imageUrl: data.imageUrl,
-                fullReport: data.fullReport
+                fullReport: data.fullReport ? decodeHtmlEntities(data.fullReport) : data.fullReport
             });
 
             if (error) {
