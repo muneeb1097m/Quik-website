@@ -2,7 +2,7 @@ import { generateNewsImage } from '../image-gen';
 import { triggerIndexNow } from '../indexnow';
 import { unstable_cache } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
-import { deduplicateSignals, getNewsUrl } from '@/lib/utils';
+import { deduplicateSignals, getNewsUrl, decodeHtmlEntities } from '@/lib/utils';
 
 // Initialize Supabase client
 const getSupabaseConfig = () => {
@@ -56,6 +56,19 @@ const cachedOrRaw = async <T>(
     }
 };
 
+// Some stored headlines contain raw HTML entities from RSS feeds (e.g. "&#8217;").
+// Decode text fields once here so every page renders clean text.
+const TEXT_FIELDS = ['headline', 'summary', 'title'] as const;
+function cleanText<T>(row: T): T {
+    if (!row || typeof row !== 'object') return row;
+    const out: any = { ...(row as any) };
+    for (const f of TEXT_FIELDS) if (typeof out[f] === 'string') out[f] = decodeHtmlEntities(out[f]);
+    if (out.event && typeof out.event === 'object' && !Array.isArray(out.event)) out.event = cleanText(out.event);
+    if (Array.isArray(out.event)) out.event = out.event.map(cleanText);
+    return out;
+}
+const cleanRows = <T>(rows: T[] | null | undefined): T[] => (rows || []).map(cleanText);
+
 // PostgREST "no rows" from .single(): a real not-found, safe to cache as null
 const isNotFound = (error: { code?: string } | null) => error?.code === 'PGRST116';
 
@@ -84,7 +97,7 @@ export const db = {
                     .single();
                 if (isNotFound(error)) return null;
                 if (error) throw error;
-                return data;
+                return cleanText(data);
             },
             [`event-${id}-v11`],
             { revalidate: 86400 }
@@ -100,7 +113,7 @@ export const db = {
                     .single();
                 if (isNotFound(error)) return null;
                 if (error) throw error;
-                return data;
+                return cleanText(data);
             },
             [`signal-${id}-v13`],
             { revalidate: 3600, tags: [`signal-${id}`, 'signals'] }
@@ -127,8 +140,8 @@ export const db = {
                 if (prevRes.error) throw prevRes.error;
                 if (nextRes.error) throw nextRes.error;
                 return {
-                    prev: prevRes.data || null,
-                    next: nextRes.data || null
+                    prev: prevRes.data ? cleanText(prevRes.data) : null,
+                    next: nextRes.data ? cleanText(nextRes.data) : null
                 };
             },
             [`adjacent-${currentId}-v2`],
@@ -190,7 +203,7 @@ export const db = {
                 const { data, error } = await query;
                 if (error) throw error;
                 
-                const cleanData = deduplicateSignals(data || []);
+                const cleanData = deduplicateSignals(cleanRows(data as any[]));
                 return cleanData;
             },
             [`signals-${category || 'all'}-${limit || 0}-${skip || 0}-v17`],
@@ -214,9 +227,9 @@ export const db = {
                 if (failed) throw failed;
 
                 return {
-                    trending: deduplicateSignals(trendingReq.data || []),
-                    signals: deduplicateSignals(signalsReq.data || []),
-                    events: eventsReq.data || []
+                    trending: deduplicateSignals(cleanRows(trendingReq.data)),
+                    signals: deduplicateSignals(cleanRows(signalsReq.data)),
+                    events: cleanRows(eventsReq.data)
                 };
             },
             ['home-page-data-v12'],
@@ -293,8 +306,8 @@ export const db = {
             const { error } = await supabase.from('Signal').insert({
                 id: data.id,
                 eventId: data.eventId,
-                headline: data.headline,
-                summary: data.summary,
+                headline: decodeHtmlEntities(data.headline),
+                summary: decodeHtmlEntities(data.summary || ''),
                 generatedAt: new Date(data.generatedAt).toISOString(),
                 imageUrl: data.imageUrl,
                 fullReport: data.fullReport

@@ -8,7 +8,7 @@ export const AUTHORS: Record<string, AuthorProfile> = {
         bio: 'Tech entrepreneur and software engineer focused on high-signal news synthesis and information density. Founded Quik to deliver real-time, verified global intelligence free of sensationalism.',
         areasOfCoverage: ['Artificial Intelligence', 'Global Technology', 'Macroeconomics', 'Startups'],
         type: 'Person',
-        avatarUrl: '/authors/muneeb.jpg',
+        avatarUrl: '/logo.png', // TODO: switch to '/authors/muneeb.jpg' once that photo is added to public/authors/
         socials: {
             twitter: 'https://x.com/quik_news',
             linkedin: 'https://www.linkedin.com/company/quik-official',

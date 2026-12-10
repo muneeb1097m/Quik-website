@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: TopicPageProps): Promise<Meta
 
     const baseUrl = getBaseUrl();
     const canonicalUrl = `${baseUrl}/topic/${topic.slug}`;
-    const metaTitle = formatMetaTitle(`${topic.name} News & Intelligence`, ' | Quik', 58);
+    const metaTitle = formatMetaTitle(`${topic.name}: Latest Stories & Analysis`, ' | Quik', 58);
     const metaDescription = formatMetaDescription(topic.description, 155);
     const imageUrl = `${baseUrl}/og-default.png`;
 
