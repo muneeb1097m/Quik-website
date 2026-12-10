@@ -1,0 +1,102 @@
+/**
+ * Rewrites articles whose body is a near-verbatim copy of the source
+ * (copied rows start their body with the summary) using the Gemini writer.
+ * Same row id, so the URL stays; an old slug 308-redirects to the new one.
+ *
+ * Resumable: a rewritten row no longer matches the "copied" test.
+ *
+ *   npx tsx scripts/rewrite-copied-articles.ts --limit=20 --concurrency=4
+ */
+import 'dotenv/config';
+import pg from 'pg';
+import { GeminiSynthesizer } from '../src/lib/qie/gemini';
+import { getNewsUrl } from '../src/lib/utils';
+import { THIN_ARTICLE_CHARS } from '../src/lib/seo';
+
+const arg = (name: string, def: number) => {
+    const a = process.argv.find(x => x.startsWith(`--${name}=`));
+    return a ? parseInt(a.split('=')[1], 10) : def;
+};
+const LIMIT = arg('limit', 20);
+const CONCURRENCY = arg('concurrency', 4);
+const MAX_SOURCE_CHARS = 12000;
+const HOST = 'www.quiknews.online';
+const INDEXNOW_KEY = '83b4c92a5d9146df';
+
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+async function submitIndexNow(urls: string[]) {
+    if (!urls.length) return;
+    try {
+        const res = await fetch('https://api.indexnow.org/indexnow', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json; charset=utf-8' },
+            body: JSON.stringify({ host: HOST, key: INDEXNOW_KEY, keyLocation: `https://${HOST}/${INDEXNOW_KEY}.txt`, urlList: urls }),
+        });
+        console.log(`IndexNow: ${urls.length} URLs -> HTTP ${res.status}`);
+    } catch (e: any) {
+        console.warn('IndexNow failed:', e.message);
+    }
+}
+
+async function main() {
+    const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: CONCURRENCY + 1 });
+    const writer = new GeminiSynthesizer();
+
+    const { rows } = await db.query(
+        `select s.id, s.headline, s.summary, s."fullReport",
+                (select so.name from "Source" so where so."eventId" = s."eventId" limit 1) as source
+           from "Signal" s
+          where left(s."fullReport", 40) = left(s.summary, 40)
+            and length(s."fullReport") >= $1
+          order by s."generatedAt" desc
+          limit $2`,
+        [THIN_ARTICLE_CHARS, LIMIT]
+    );
+    console.log(`Rewriting ${rows.length} copied articles (concurrency ${CONCURRENCY})`);
+
+    let done = 0, ok = 0, failed = 0, consecutiveFails = 0;
+    let pendingUrls: string[] = [];
+    const queue = [...rows];
+
+    async function worker() {
+        while (queue.length) {
+            const row = queue.shift()!;
+            try {
+                const out = await writer.rewriteStory(row.headline, row.fullReport.slice(0, MAX_SOURCE_CHARS), row.source || undefined);
+                if (out.fullReport.length < THIN_ARTICLE_CHARS) throw new Error('rewrite too short');
+                if (!out.summary || out.summary.length < 40) throw new Error('missing summary');
+
+                await db.query(
+                    `update "Signal" set headline = $1, summary = $2, "fullReport" = $3 where id = $4`,
+                    [out.headline.trim(), out.summary.trim(), out.fullReport.trim(), row.id]
+                );
+                ok++;
+                consecutiveFails = 0;
+                pendingUrls.push(`https://${HOST}${getNewsUrl({ id: row.id, headline: out.headline })}`);
+            } catch (e: any) {
+                failed++;
+                consecutiveFails++;
+                console.warn(`FAIL ${row.id}: ${String(e?.message || e).slice(0, 150)}`);
+                // Likely rate limit / quota: back off before the next call
+                if (consecutiveFails >= 5) {
+                    console.warn(`Backing off 120s after ${consecutiveFails} consecutive failures`);
+                    await sleep(120_000);
+                }
+            }
+            done++;
+            if (done % 25 === 0) console.log(`progress ${done}/${rows.length} ok=${ok} failed=${failed}`);
+            if (pendingUrls.length >= 200) {
+                const batch = pendingUrls; pendingUrls = [];
+                await submitIndexNow(batch);
+            }
+        }
+    }
+
+    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+    await submitIndexNow(pendingUrls);
+    console.log(`DONE ok=${ok} failed=${failed} of ${rows.length}`);
+    await db.end();
+}
+
+main().catch(e => { console.error(e); process.exit(1); });
