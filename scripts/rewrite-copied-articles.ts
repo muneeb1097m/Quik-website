@@ -107,7 +107,8 @@ async function main() {
                     break;
                 } catch (e: any) {
                     const msg = String(e?.message || e);
-                    if (msg.includes('429') && attempts < 20) {
+                    // 429 = rate limit, 503 / fetch failed = Google overloaded or network blip: retry
+                    if (/429|503|fetch failed/.test(msg) && attempts < 20) {
                         attempts++;
                         // Daily quota: wait an hour and try again. Per-minute: short wait.
                         const ms = /PerDay/i.test(msg) ? 3_600_000 : 30_000;
