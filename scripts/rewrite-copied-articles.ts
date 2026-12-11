@@ -111,6 +111,12 @@ async function main() {
                     break;
                 } catch (e: any) {
                     const msg = String(e?.message || e);
+                    // 402 = out of credits: nothing else will succeed, stop cleanly
+                    if (msg.includes('[402]')) {
+                        console.error('Out of OpenRouter credits. Stopping; rerun after topping up (it resumes).');
+                        await submitIndexNow(pendingUrls);
+                        process.exit(2);
+                    }
                     // 429 = rate limit, 503 / fetch failed = Google overloaded or network blip: retry
                     if (/429|503|fetch failed/.test(msg) && attempts < 20) {
                         attempts++;
