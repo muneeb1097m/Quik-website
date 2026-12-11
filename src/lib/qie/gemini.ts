@@ -9,6 +9,16 @@ const WRITER_MODELS = [
     'gemini-3.5-flash-lite',
 ];
 
+// OpenRouter models are written as "vendor/model" (e.g. anthropic/claude-sonnet-5.5).
+// When OPENROUTER_API_KEY is set, the writer tries that model first and keeps Gemini as fallback.
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const isOpenRouterModel = (model: string) => model.includes('/');
+
+function defaultWriterModels(): string[] {
+    if (!process.env.OPENROUTER_API_KEY?.trim()) return WRITER_MODELS;
+    return [process.env.OPENROUTER_WRITER_MODEL?.trim() || 'anthropic/claude-sonnet-5.5', ...WRITER_MODELS];
+}
+
 // Small utility tasks (pick a story, image keyword): cheap and fast is enough
 const UTILITY_MODELS = [
     'gemini-3.5-flash-lite',
@@ -44,23 +54,75 @@ export class GeminiSynthesizer {
         executor: (modelName: string, genAI: GoogleGenerativeAI) => Promise<T>
     ): Promise<T> {
         const genAI = this.getGenAI();
-        if (!genAI) {
-            throw new Error('GEMINI_API_KEY or GOOGLE_API_KEY is not configured.');
-        }
-
         let lastError: any = null;
 
         for (const modelName of models) {
+            if (!isOpenRouterModel(modelName) && !genAI) {
+                lastError = new Error('GEMINI_API_KEY or GOOGLE_API_KEY is not configured.');
+                continue;
+            }
             try {
-                return await executor(modelName, genAI);
+                return await executor(modelName, genAI as GoogleGenerativeAI);
             } catch (err: any) {
                 const errMsg = err?.message || String(err);
-                console.warn(`[Gemini Fallback] Model "${modelName}" failed (${errMsg.replace(/Error fetching from \S+/, '').slice(0, 160)}). Trying next model...`);
+                console.warn(`[Model Fallback] Model "${modelName}" failed (${errMsg.replace(/Error fetching from \S+/, '').slice(0, 160)}). Trying next model...`);
                 lastError = err;
             }
         }
 
-        throw lastError || new Error('All candidate Gemini models failed.');
+        throw lastError || new Error('All candidate models failed.');
+    }
+
+    /** One completion from either OpenRouter ("vendor/model") or Gemini. */
+    private async generateText(
+        modelName: string,
+        genAI: GoogleGenerativeAI | null,
+        system: string,
+        prompt: string,
+        opts: { json?: boolean; temperature?: number } = {}
+    ): Promise<string> {
+        if (isOpenRouterModel(modelName)) {
+            const key = process.env.OPENROUTER_API_KEY?.trim();
+            if (!key) throw new Error('OPENROUTER_API_KEY is not configured.');
+            const res = await fetch(OPENROUTER_URL, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${key}`,
+                    'Content-Type': 'application/json',
+                    'HTTP-Referer': 'https://www.quiknews.online',
+                    'X-Title': 'Quik News',
+                },
+                body: JSON.stringify({
+                    model: modelName,
+                    temperature: opts.temperature ?? 0.5,
+                    max_tokens: 4000,
+                    ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
+                    messages: [
+                        { role: 'system', content: system },
+                        { role: 'user', content: prompt },
+                    ],
+                }),
+            });
+            if (!res.ok) {
+                throw new Error(`[${res.status}] OpenRouter: ${(await res.text()).slice(0, 200)}`);
+            }
+            const data = await res.json();
+            const text = data?.choices?.[0]?.message?.content;
+            if (!text) throw new Error('OpenRouter returned an empty response.');
+            return text;
+        }
+
+        if (!genAI) throw new Error('GEMINI_API_KEY or GOOGLE_API_KEY is not configured.');
+        const model = genAI.getGenerativeModel({
+            model: modelName,
+            systemInstruction: system,
+            generationConfig: {
+                ...(opts.json ? { responseMimeType: 'application/json' } : {}),
+                temperature: opts.temperature ?? 0.5,
+            },
+        });
+        const result = await model.generateContent(prompt);
+        return result.response.text();
     }
 
     async rewriteStory(
@@ -93,18 +155,8 @@ TASK: Write an original news article based only on the source above. Return JSON
    - No invented quotes. A ">" blockquote is allowed only for a real quote that appears in the source.`;
 
         try {
-            const parsed = await this.callWithModelFallback(opts.models ?? WRITER_MODELS, async (modelName, genAI) => {
-                const model = genAI.getGenerativeModel({
-                    model: modelName,
-                    systemInstruction: SYSTEM_INSTRUCTION,
-                    generationConfig: {
-                        responseMimeType: 'application/json',
-                        temperature: 0.5,
-                    },
-                });
-
-                const result = await model.generateContent(prompt);
-                const text = result.response.text();
+            const parsed = await this.callWithModelFallback(opts.models ?? defaultWriterModels(), async (modelName, genAI) => {
+                const text = await this.generateText(modelName, genAI, SYSTEM_INSTRUCTION, prompt, { json: true, temperature: 0.5 });
                 
                 let json: any;
                 try {
