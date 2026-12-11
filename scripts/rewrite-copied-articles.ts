@@ -7,7 +7,8 @@
  *
  * Resumable: a rewritten row no longer matches the "copied" test.
  *
- *   npx tsx scripts/rewrite-copied-articles.ts --limit=20 --concurrency=4
+ *   npx tsx scripts/rewrite-copied-articles.ts --limit=20            (free models)
+ *   npx tsx scripts/rewrite-copied-articles.ts --limit=20 --paid     (Claude Haiku via OpenRouter credits)
  */
 import 'dotenv/config';
 import pg from 'pg';
@@ -22,8 +23,9 @@ const arg = (name: string, def: number) => {
 const LIMIT = arg('limit', 20);
 // With an OpenRouter key: Claude Haiku (cheap, no daily cap). Otherwise: Gemini free tier, paced.
 const USE_OPENROUTER = !!process.env.OPENROUTER_API_KEY?.trim();
-const CONCURRENCY = arg('concurrency', USE_OPENROUTER ? 8 : 3);
-const RPM = arg('rpm', USE_OPENROUTER ? 120 : 12);
+const PAID = process.argv.includes('--paid');
+const CONCURRENCY = arg('concurrency', PAID ? 8 : 3);
+const RPM = arg('rpm', PAID ? 120 : 12);
 const MAX_SOURCE_CHARS = 12000;
 const HOST = 'www.quiknews.online';
 const INDEXNOW_KEY = '83b4c92a5d9146df';
@@ -71,7 +73,7 @@ async function main() {
         if (!rows.length) fetched = LIMIT; // nothing left
         queue = rows;
     }
-    console.log(`Rewriting up to ${LIMIT} copied articles (concurrency ${CONCURRENCY}, ${USE_OPENROUTER ? 'OpenRouter/Claude' : 'Gemini'})`);
+    console.log(`Rewriting up to ${LIMIT} copied articles (concurrency ${CONCURRENCY})`);
 
     let done = 0, ok = 0, failed = 0;
     let pendingUrls: string[] = [];
@@ -79,9 +81,14 @@ async function main() {
     // Free tier: 15 requests/min per model. Space request starts out so we stay
     // under that on the first model, and leave gemini-3.5-flash-lite (the
     // writer's last fallback) untouched so the live news cron keeps working.
-    const MODELS = USE_OPENROUTER
-        ? ['anthropic/claude-haiku-5.5', 'anthropic/claude-sonnet-5.5']
-        : ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+    const GEMINI = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+    // Free OpenRouter models (checked 2026-12-11; ~50 free requests/day without credits),
+    // then the Gemini free tier. --paid uses Claude Haiku (needs OpenRouter credits).
+    const FREE_OR = ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free'];
+    const MODELS = !USE_OPENROUTER ? GEMINI
+        : PAID ? ['anthropic/claude-haiku-5.5', 'anthropic/claude-sonnet-5.5']
+        : [...FREE_OR, ...GEMINI];
+    console.log(`Models: ${MODELS.join(' > ')}`);
     const MIN_GAP_MS = Math.ceil(60_000 / RPM);
     let nextSlot = 0;
     async function paced() {
