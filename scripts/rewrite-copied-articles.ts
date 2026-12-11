@@ -3,6 +3,8 @@
  * (copied rows start their body with the summary) using the Gemini writer.
  * Same row id, so the URL stays; an old slug 308-redirects to the new one.
  *
+ * Paced for the Gemini free tier (--rpm, default 12/min).
+ *
  * Resumable: a rewritten row no longer matches the "copied" test.
  *
  *   npx tsx scripts/rewrite-copied-articles.ts --limit=20 --concurrency=4
@@ -18,7 +20,8 @@ const arg = (name: string, def: number) => {
     return a ? parseInt(a.split('=')[1], 10) : def;
 };
 const LIMIT = arg('limit', 20);
-const CONCURRENCY = arg('concurrency', 4);
+const CONCURRENCY = arg('concurrency', 3);
+const RPM = arg('rpm', 12);
 const MAX_SOURCE_CHARS = 12000;
 const HOST = 'www.quiknews.online';
 const INDEXNOW_KEY = '83b4c92a5d9146df';
@@ -68,37 +71,58 @@ async function main() {
     }
     console.log(`Rewriting up to ${LIMIT} copied articles (concurrency ${CONCURRENCY})`);
 
-    let done = 0, ok = 0, failed = 0, consecutiveFails = 0;
+    let done = 0, ok = 0, failed = 0;
     let pendingUrls: string[] = [];
+
+    // Free tier: 15 requests/min per model. Space request starts out so we stay
+    // under that on the first model, and leave gemini-3.5-flash-lite (the
+    // writer's last fallback) untouched so the live news cron keeps working.
+    const MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+    const MIN_GAP_MS = Math.ceil(60_000 / RPM);
+    let nextSlot = 0;
+    async function paced() {
+        const now = Date.now();
+        const wait = Math.max(0, nextSlot - now);
+        nextSlot = Math.max(now, nextSlot) + MIN_GAP_MS;
+        if (wait) await sleep(wait);
+    }
 
     async function worker() {
         while (queue.length) {
             const row = queue.shift()!;
-            try {
-                const out = await writer.rewriteStory(row.headline, row.fullReport.slice(0, MAX_SOURCE_CHARS), row.source || undefined, 280);
-                if (out.fullReport.length < THIN_ARTICLE_CHARS) throw new Error('rewrite too short');
-                if (!out.summary || out.summary.length < 40) throw new Error('missing summary');
+            let attempts = 0;
+            while (true) {
+                await paced();
+                try {
+                    const out = await writer.rewriteStory(row.headline, row.fullReport.slice(0, MAX_SOURCE_CHARS), row.source || undefined, { minWords: 280, models: MODELS });
+                    if (out.fullReport.length < THIN_ARTICLE_CHARS) throw new Error('rewrite too short');
+                    if (!out.summary || out.summary.length < 40) throw new Error('missing summary');
 
-                await db.query(
-                    `update "Signal" set headline = $1, summary = $2, "fullReport" = $3 where id = $4`,
-                    [out.headline.trim(), out.summary.trim(), out.fullReport.trim(), row.id]
-                );
-                ok++;
-                consecutiveFails = 0;
-                pendingUrls.push(`https://${HOST}${getNewsUrl({ id: row.id, headline: out.headline })}`);
-            } catch (e: any) {
-                failed++;
-                consecutiveFails++;
-                skip.add(row.id);
-                console.warn(`FAIL ${row.id}: ${String(e?.message || e).slice(0, 150)}`);
-                // Likely rate limit / quota: back off before the next call
-                if (consecutiveFails >= 5) {
-                    console.warn(`Backing off 120s after ${consecutiveFails} consecutive failures`);
-                    await sleep(120_000);
+                    await db.query(
+                        `update "Signal" set headline = $1, summary = $2, "fullReport" = $3 where id = $4`,
+                        [out.headline.trim(), out.summary.trim(), out.fullReport.trim(), row.id]
+                    );
+                    ok++;
+                    pendingUrls.push(`https://${HOST}${getNewsUrl({ id: row.id, headline: out.headline })}`);
+                    break;
+                } catch (e: any) {
+                    const msg = String(e?.message || e);
+                    if (msg.includes('429') && attempts < 20) {
+                        attempts++;
+                        // Daily quota: wait an hour and try again. Per-minute: short wait.
+                        const ms = /PerDay/i.test(msg) ? 3_600_000 : 30_000;
+                        if (ms > 60_000) console.warn(`Daily quota hit, sleeping 1h (${new Date().toISOString()})`);
+                        await sleep(ms);
+                        continue;
+                    }
+                    failed++;
+                    skip.add(row.id);
+                    console.warn(`FAIL ${row.id}: ${msg.slice(0, 150)}`);
+                    break;
                 }
             }
             done++;
-            if (done % 25 === 0) console.log(`progress ${done}/${LIMIT} ok=${ok} failed=${failed}`);
+            if (done % 25 === 0) console.log(`progress ${done}/${LIMIT} ok=${ok} failed=${failed} ${new Date().toISOString()}`);
             if (pendingUrls.length >= 200) {
                 const batch = pendingUrls; pendingUrls = [];
                 await submitIndexNow(batch);

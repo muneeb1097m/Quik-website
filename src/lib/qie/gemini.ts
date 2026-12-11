@@ -67,13 +67,14 @@ export class GeminiSynthesizer {
         rawHeadline: string,
         rawSnippet: string,
         sourceName?: string,
-        minWords = 400
+        opts: { minWords?: number; models?: string[] } = {}
     ): Promise<{ headline: string; summary: string; category: string; fullReport: string; wordCount: number }> {
         const cleanedSnippet = stripHtml(rawSnippet)
             .replace(/The post .* appeared first on .*/gi, '')
             .replace(/Read More\s*.*/gi, '')
             .trim();
 
+        const minWords = opts.minWords ?? 400;
         const sourceLine = sourceName ? `SOURCE OUTLET: ${sourceName}\n` : '';
         const prompt = `${sourceLine}RAW HEADLINE: "${rawHeadline}"
 RAW SOURCE CONTENT:
@@ -92,7 +93,7 @@ TASK: Write an original news article based only on the source above. Return JSON
    - No invented quotes. A ">" blockquote is allowed only for a real quote that appears in the source.`;
 
         try {
-            const parsed = await this.callWithModelFallback(WRITER_MODELS, async (modelName, genAI) => {
+            const parsed = await this.callWithModelFallback(opts.models ?? WRITER_MODELS, async (modelName, genAI) => {
                 const model = genAI.getGenerativeModel({
                     model: modelName,
                     systemInstruction: SYSTEM_INSTRUCTION,

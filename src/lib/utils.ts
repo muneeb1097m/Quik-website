@@ -204,6 +204,11 @@ export function extractSignalIdFromParam(param: string): string {
     if (sigMatch) {
         return sigMatch[1];
     }
+    // Older rows use a UUID id: '/news/slug-49f32057-79e2-4efb-9211-b5ef32e7e79e'
+    const uuidMatch = decoded.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+    if (uuidMatch) {
+        return uuidMatch[1];
+    }
     const sigAnyMatch = decoded.match(/(sig_[a-zA-Z0-9_]+)/);
     if (sigAnyMatch) {
         return sigAnyMatch[1];
