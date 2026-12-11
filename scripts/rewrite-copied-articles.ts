@@ -108,6 +108,8 @@ async function main() {
                     const out = await writer.rewriteStory(row.headline, row.fullReport.slice(0, MAX_SOURCE_CHARS), row.source || undefined, { minWords: 280, models: MODELS });
                     if (out.fullReport.length < THIN_ARTICLE_CHARS) throw new Error('rewrite too short');
                     if (!out.summary || out.summary.length < 40) throw new Error('missing summary');
+                    // A body that opens with the summary would still look like a copy (and be picked again)
+                    if (out.fullReport.trim().slice(0, 40) === out.summary.trim().slice(0, 40)) throw new Error('body starts with summary');
 
                     await db.query(
                         `update "Signal" set headline = $1, summary = $2, "fullReport" = $3 where id = $4`,
