@@ -3,7 +3,7 @@ import { db } from '@/lib/qie/db';
 import { notFound, permanentRedirect } from 'next/navigation';
 import NewsDetailView from '@/components/NewsDetailView';
 import { serialize, extractSignalIdFromParam, formatMetaTitle, formatMetaDescription, getNewsUrl, getCategorySlug } from '@/lib/utils';
-import { generateNewsArticleSchema, generateBreadcrumbSchema, getBaseUrl, isThinArticle, jsonLd } from '@/lib/seo';
+import { generateNewsArticleSchema, generateBreadcrumbSchema, getBaseUrl, isStaleCopy, isThinArticle, jsonLd } from '@/lib/seo';
 import { DEFAULT_AUTHOR } from '@/lib/authors';
 
 import type { Metadata } from 'next';
@@ -60,9 +60,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     const metaDescription = formatMetaDescription(signal.summary || signal.fullReport || signal.headline, 155);
     const canonicalUrl = `${baseUrl}${getNewsUrl(signal)}`;
 
-    // Thin articles stay reachable for readers but are kept out of Google's index,
-    // so they don't drag down how Google rates the rest of the site
-    const isThin = isThinArticle(signal.fullReport);
+    // Thin or stale-copied articles stay reachable for readers but are kept out of
+    // Google's index, so they don't drag down how Google rates the rest of the site
+    const metaEvent: any = Array.isArray(signal.event) ? signal.event[0] : signal.event;
+    const isThin = isThinArticle(signal.fullReport) || isStaleCopy(signal, metaEvent?.sources?.[0]?.name);
 
     return {
         title: metaTitle,

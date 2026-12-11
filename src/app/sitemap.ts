@@ -3,7 +3,7 @@ import pg from 'pg';
 import { getNewsUrl } from '@/lib/utils';
 import { getAllAuthors } from '@/lib/authors';
 import { getAllTopics } from '@/lib/topics';
-import { getBaseUrl, THIN_ARTICLE_CHARS } from '@/lib/seo';
+import { getBaseUrl, STALE_COPY_DAYS, STALE_COPY_SOURCES, THIN_ARTICLE_CHARS } from '@/lib/seo';
 
 export const revalidate = 43200; // 12 hours
 
@@ -71,9 +71,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
                    from "Signal"
                   where "generatedAt" < $1
                     and length(coalesce("fullReport", '')) >= $2
+                    -- same rule as isStaleCopy(): old, still-verbatim copies are noindexed
+                    and not ("generatedAt" < $3
+                             and "eventId" in (select "eventId" from "Source" where name = any($4))
+                             and left("fullReport", 40) = left(summary, 40))
                   order by "generatedAt" desc
                   limit 45000`,
-                [fortyEightHoursAgo, THIN_ARTICLE_CHARS]
+                [fortyEightHoursAgo, THIN_ARTICLE_CHARS, new Date(Date.now() - STALE_COPY_DAYS * 86_400_000).toISOString(), STALE_COPY_SOURCES]
             );
             allSignals = rows;
         } finally {

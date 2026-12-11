@@ -18,6 +18,32 @@ export function isThinArticle(fullReport?: string | null): boolean {
     return (fullReport?.length ?? 0) < THIN_ARTICLE_CHARS;
 }
 
+/**
+ * Articles imported as a near-verbatim copy of the source start their body with
+ * the summary. For sources whose stories date quickly (sports results, world wire
+ * reports, magazine archive reprints) a copy older than STALE_COPY_DAYS has no
+ * news value left and only counts as duplicate content, so it is noindexed and
+ * left out of the sitemap until rewritten (a rewrite changes the body).
+ */
+export const STALE_COPY_DAYS = 60;
+export const STALE_COPY_SOURCES = [
+    'Sky Sports', 'BBC Sport', 'ESPN',
+    'Al Jazeera', 'BBC World', 'Guardian World', 'CNN World', 'NYT World', 'BBC UK',
+    'Car and Driver',
+];
+
+export function isStaleCopy(
+    signal: { summary?: string | null; fullReport?: string | null; generatedAt?: string | Date | null },
+    sourceName?: string | null
+): boolean {
+    const { summary, fullReport, generatedAt } = signal;
+    if (!summary || !fullReport || !generatedAt || !sourceName) return false;
+    if (!STALE_COPY_SOURCES.includes(sourceName)) return false;
+    const isCopy = fullReport.slice(0, 40) === summary.slice(0, 40);
+    const ageDays = (Date.now() - new Date(generatedAt).getTime()) / 86_400_000;
+    return isCopy && ageDays > STALE_COPY_DAYS;
+}
+
 export function getBaseUrl(): string {
     const url = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'https://www.quiknews.online').trim().replace(/\/$/, '');
     if (url.includes('quiknews.online') && !url.includes('www.quiknews.online')) {
