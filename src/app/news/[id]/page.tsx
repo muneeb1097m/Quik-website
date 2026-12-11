@@ -9,7 +9,9 @@ import { DEFAULT_AUTHOR } from '@/lib/authors';
 import type { Metadata } from 'next';
 
 // Performance: Enable ISR with 1-hour revalidation (refreshes updated content automatically)
-export const revalidate = 3600;
+// 30 days: articles rarely change, and each regeneration costs ISR writes (Hobby cap 200K/month).
+// Rewritten articles are refreshed on demand via /api/revalidate?path=...
+export const revalidate = 2592000;
 export const dynamicParams = true;
 
 // React per-request cache to deduplicate DB lookups between generateMetadata and NewsDetailPage

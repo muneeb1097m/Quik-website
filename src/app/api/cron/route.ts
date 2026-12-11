@@ -266,8 +266,8 @@ export async function GET() {
 
         if (newSignals.length > 0) {
             revalidatePath('/', 'page');
-            (revalidateTag as any)('signals');
-            console.log("Revalidated '/' path and 'signals' cache tag.");
+            (revalidateTag as any)('lists');
+            console.log("Revalidated '/' path and 'lists' cache tag.");
         }
 
         return NextResponse.json({

@@ -46,6 +46,22 @@ async function submitIndexNow(urls: string[]) {
     }
 }
 
+// Article pages are cached for 30 days, so refresh the old and new slug of a rewritten
+// article. Targeted on purpose: a full purge would regenerate every page (ISR writes).
+async function refreshArticle(id: string, oldHeadline: string, newHeadline: string) {
+    const secret = (process.env.CRON_SECRET || '').trim();
+    if (!secret) return;
+    const paths = [...new Set([getNewsUrl({ id, headline: oldHeadline }), getNewsUrl({ id, headline: newHeadline })])];
+    for (const path of paths) {
+        try {
+            const res = await fetch(`https://${HOST}/api/revalidate?secret=${encodeURIComponent(secret)}&signal=${encodeURIComponent(id)}&path=${encodeURIComponent(path)}`, { method: 'POST' });
+            if (!res.ok) console.warn(`revalidate ${path} -> HTTP ${res.status}`);
+        } catch (e: any) {
+            console.warn('revalidate failed:', e.message);
+        }
+    }
+}
+
 async function main() {
     const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: CONCURRENCY + 1 });
     const writer = new GeminiSynthesizer();
@@ -116,6 +132,7 @@ async function main() {
                         [out.headline.trim(), out.summary.trim(), out.fullReport.trim(), row.id]
                     );
                     ok++;
+                    await refreshArticle(row.id, row.headline, out.headline.trim());
                     pendingUrls.push(`https://${HOST}${getNewsUrl({ id: row.id, headline: out.headline })}`);
                     break;
                 } catch (e: any) {

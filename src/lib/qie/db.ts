@@ -116,7 +116,7 @@ export const db = {
                 return cleanText(data);
             },
             [`signal-${id}-v13`],
-            { revalidate: 3600, tags: [`signal-${id}`, 'signals'] }
+            { revalidate: 2592000, tags: [`signal-${id}`] }
         );
     },
 
@@ -145,7 +145,7 @@ export const db = {
                 };
             },
             [`adjacent-${currentId}-v2`],
-            { revalidate: 3600 },
+            { revalidate: 604800 },
             { prev: null, next: null }
         );
     },
@@ -207,7 +207,7 @@ export const db = {
                 return cleanData;
             },
             [`signals-${category || 'all'}-${limit || 0}-${skip || 0}-v17`],
-            { revalidate: 43200, tags: ['signals'] }, // 12-hour cache fallback, invalidated on-demand when cron adds new news
+            { revalidate: 3600, tags: ['lists'] }, // lists only; article pages are not tagged so a new-news purge doesn't regenerate them
             []
         );
     },
@@ -233,7 +233,7 @@ export const db = {
                 };
             },
             ['home-page-data-v12'],
-            { revalidate: 43200, tags: ['signals'] }
+            { revalidate: 3600, tags: ['lists'] }
         ).catch((err: any) => {
             console.error("getHomePageData caught error:", err);
             return { trending: [], signals: [], events: [] };
