@@ -152,7 +152,33 @@ const FormattedReport = ({ content }: { content: string }) => {
                     );
                 }
 
-                // 4. Regular Paragraphs
+                // 4. Table (every line starts with "|"); the "|---|" separator row is skipped
+                const lines = trimmed.split('\n').map(l => l.trim());
+                if (lines.length >= 2 && lines.every(l => l.startsWith('|'))) {
+                    const cells = (l: string) => l.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+                    const rows = lines.filter(l => !/^\|[\s:|-]+\|?$/.test(l)).map(cells);
+                    const [head, ...body] = rows;
+                    return (
+                        <div key={index} className="my-6 overflow-x-auto rounded-xl border border-slate-200">
+                            <table className="w-full text-left text-sm md:text-base">
+                                <thead className="bg-slate-50 text-slate-900">
+                                    <tr>
+                                        {head.map((c, i) => <th key={i} scope="col" className="px-4 py-3 font-bold whitespace-nowrap">{renderFormattedText(c)}</th>)}
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {body.map((r, ri) => (
+                                        <tr key={ri}>
+                                            {r.map((c, ci) => <td key={ci} className="px-4 py-3 text-slate-700 whitespace-nowrap">{renderFormattedText(c)}</td>)}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    );
+                }
+
+                // 5. Regular Paragraphs
                 return (
                     <React.Fragment key={index}>
                         <p className="text-slate-700 text-base md:text-lg leading-relaxed font-normal">
